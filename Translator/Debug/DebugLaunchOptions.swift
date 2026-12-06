@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import SwiftUI
 
 /// Launch arguments for development, available in Debug builds only:
 ///
@@ -13,6 +14,8 @@ import AppKit
 @MainActor
 enum DebugLaunchOptions {
     private static let defaultDemoText = "Could you send me the report by Friday?"
+    /// The corner radius macOS 26 draws on standard windows.
+    private static let windowCornerRadius: CGFloat = 16
 
     /// Returns `true` when a debug option took over the launch.
     static func apply(panel: PanelController, settings: SettingsWindowController) -> Bool {
@@ -45,7 +48,8 @@ enum DebugLaunchOptions {
             schedule(after: .seconds(3)) {
                 let url = URL(fileURLWithPath: path)
                 if let frameView = settings.visibleWindow?.contentView?.superview {
-                    frameView.writePNG(to: url) // includes the title bar
+                    // Includes the title bar, with the window's rounded corners.
+                    frameView.writePNG(to: url, cornerRadius: windowCornerRadius)
                 } else {
                     panel.contentView?.writePNG(to: url)
                 }
@@ -84,9 +88,9 @@ private struct LaunchArguments {
 }
 
 private extension NSView {
-    /// Renders the view to a PNG file at Retina resolution, whatever the current display.
-    /// Window blur from behind the view isn't included.
-    func writePNG(to url: URL, scale: CGFloat = 2) {
+    /// Renders the view to a PNG file at Retina resolution, whatever the current display,
+    /// optionally clipped to rounded corners. Window blur from behind the view isn't included.
+    func writePNG(to url: URL, scale: CGFloat = 2, cornerRadius: CGFloat = 0) {
         guard let bitmap = NSBitmapImageRep(
             bitmapDataPlanes: nil,
             pixelsWide: Int(bounds.width * scale),
@@ -101,7 +105,36 @@ private extension NSView {
         ) else { return }
         bitmap.size = bounds.size
         cacheDisplay(in: bounds, to: bitmap)
-        try? bitmap.representation(using: .png, properties: [:])?.write(to: url)
+
+        let output = cornerRadius > 0 ? bitmap.clipped(cornerRadius: cornerRadius * scale) : bitmap
+        try? output.representation(using: .png, properties: [:])?.write(to: url)
+    }
+}
+
+private extension NSBitmapImageRep {
+    /// A copy with transparent corners, using the same continuous curve as window corners.
+    func clipped(cornerRadius: CGFloat) -> NSBitmapImageRep {
+        let rect = CGRect(x: 0, y: 0, width: pixelsWide, height: pixelsHigh)
+        guard
+            let image = cgImage,
+            let context = CGContext(
+                data: nil,
+                width: pixelsWide,
+                height: pixelsHigh,
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        else { return self }
+
+        context.addPath(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).path(in: rect).cgPath)
+        context.clip()
+        context.draw(image, in: rect)
+        guard let clipped = context.makeImage() else { return self }
+        let result = NSBitmapImageRep(cgImage: clipped)
+        result.size = size
+        return result
     }
 }
 #endif

@@ -14,7 +14,7 @@ A native menu-bar app for macOS. Select text, press <kbd>⌥</kbd><kbd>⌘</kbd>
 ![No dependencies](https://img.shields.io/badge/dependencies-none-34C759)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-<img src="docs/images/social-preview.png" alt="Translator: the panel translating an English sentence into Polish" width="100%">
+<img src="docs/images/social-preview.jpg" alt="Translator: the panel translating an English sentence into Polish" width="100%">
 
 </div>
 
